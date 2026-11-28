@@ -52,3 +52,55 @@ export function retrieveRelevantDocuments(fields: PortalField[], documents: Stor
 
 export function createReviewRows(
   fields: PortalField[],
+  facts: Array<CandidateFact & { sourceId: string; sourceName: string }>
+): ReviewRow[] {
+  return fields.map((field) => {
+    const key = canonicalFieldKey(field);
+    if (!key || field.isFile) {
+      return { field, canonicalKey: key, value: "", status: "unmapped" };
+    }
+    const candidates = facts.filter((fact) => fact.key === key);
+    if (!candidates.length) return { field, canonicalKey: key, value: "", status: "unmapped" };
+
+    const distinctValues = Array.from(new Set(candidates.map((fact) => fact.value.trim())));
+    if (distinctValues.length > 1) {
+      const evidence = candidates
+        .map((fact) => fact.sourceName + ": " + fact.value)
+        .join(" | ");
+      return {
+        field,
+        canonicalKey: key,
+        value: "",
+        sourceName: "Conflicting documents",
+        confidence: 0,
+        evidence: "Conflict: " + evidence,
+        status: "conflict"
+      };
+    }
+
+    const candidate = candidates.sort((a, b) => b.confidence - a.confidence)[0];
+    return {
+      field,
+      canonicalKey: key,
+      value: candidate.value,
+      sourceName: candidate.sourceName,
+      sourceId: candidate.sourceId,
+      confidence: candidate.confidence,
+      evidence: candidate.evidence,
+      status: "needs-review"
+    };
+  });
+}
+
+
+export function inferDocumentCategory(filename: string, fallback: DocumentCategory): DocumentCategory {
+  const name = filename.toLowerCase().replace(/[_-]+/g, " ");
+  if (/(aadhaar|aadhar|pan card|passport|voter id|identity)/.test(name)) return "identity";
+  if (/(address proof|electricity bill|utility bill|residence|domicile)/.test(name)) return "address";
+  if (/(income certificate|income proof|salary slip|salary certificate|itr)/.test(name)) return "income";
+  if (/(marksheet|mark sheet|class 10|class 12|10th|12th|academic|school certificate)/.test(name)) return "education";
+  if (/(passbook|bank statement|cancelled cheque|cancel cheque|bank account)/.test(name)) return "bank";
+  if (/(signature|sign image)/.test(name)) return "signature";
+  if (/(passport size|photograph|profile photo)/.test(name)) return "photo";
+  return fallback;
+}
