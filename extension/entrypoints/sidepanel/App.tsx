@@ -62,3 +62,66 @@ export default function App() {
     const record: StoredDocument = {
       id: crypto.randomUUID(),
       name: file.name,
+      category: suggestedCategory,
+      mimeType: file.type,
+      size: file.size,
+      addedAt: Date.now(),
+      file
+    };
+    await saveDocument(record);
+    await reloadDocuments();
+    setStatus(file.name + " was added as " + suggestedCategory + ". Check or change its category if the filename was unclear. OCR has not run yet.");
+  }
+
+  async function handleDelete(id: string) {
+    await deleteDocument(id);
+    await reloadDocuments();
+    setStatus("Document removed from this browser's local vault.");
+  }
+
+  async function changeDocumentCategory(document: StoredDocument, nextCategory: DocumentCategory) {
+    await saveDocument({ ...document, category: nextCategory });
+    await reloadDocuments();
+    setStatus("Document category updated. Future form scans will use the new category.");
+  }
+
+  async function prepareDocumentImage(document: StoredDocument) {
+    if (!document.mimeType.startsWith("image/")) {
+      setStatus("Image preparation currently supports image files only. PDF conversion is not included yet.");
+      return;
+    }
+    if (!apiReady) {
+      setStatus("Start the local service before preparing images: npm run dev:server.");
+      return;
+    }
+    setPreparingId(document.id);
+    setStatus("Preparing a JPEG copy. Your original vault document will remain unchanged.");
+    try {
+      const result = await requestImagePreparation(document, maxKb, maxWidth, maxHeight);
+      const url = URL.createObjectURL(result.blob);
+      const anchor = window.document.createElement("a");
+      anchor.href = url;
+      anchor.download = document.name.replace(/\.[^.]+$/, "") + "-prepared.jpg";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setStatus("Prepared JPEG: " + result.width + " × " + result.height + ", " + (result.bytes / 1024).toFixed(1) + " KB. Attach the downloaded copy manually on the portal.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not prepare this image.");
+    } finally {
+      setPreparingId(null);
+    }
+  }
+
+  async function getActiveTabId(): Promise<number> {
+    const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!activeTab?.id) throw new Error("Could not identify the active browser tab.");
+    return activeTab.id;
+  }
+
+  async function scanCurrentPage() {
+    setBusy(true);
+    setTab("form");
+    setStatus("Inspecting visible form controls…");
+    try {
+      const tabId = await getActiveTabId();
+      const response = await chrome.tabs.sendMessage(tabId, { type: "FS_SCAN" }) as {
