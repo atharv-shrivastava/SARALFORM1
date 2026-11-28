@@ -37,3 +37,21 @@
           <div class="full"><label for="marksheet">Upload Class 12 Marksheet</label><input id="marksheet" name="marksheet" type="file" accept="application/pdf,image/*"><span class="hint">FormSaathi identifies this as a manual upload step.</span></div>
         </div>
       </section>
+      <section class="card">
+        <h2>Bank details</h2>
+        <div class="grid">
+          <div><label for="account_number">Bank Account Number</label><input id="account_number" name="account_number" inputmode="numeric"></div>
+          <div><label for="ifsc">IFSC Code</label><input id="ifsc" name="ifsc"></div>
+        </div>
+      </section>
+      <div class="actions"><button type="submit">Demo submit (disabled)</button></div>
+    </form>
+  </main>
+  <script>
+    document.getElementById("scholarship-form").addEventListener("submit", function(event) {
+      event.preventDefault();
+      alert("Demo only. FormSaathi does not submit applications.");
+    });
+  </script>
+</body>
+</html>
