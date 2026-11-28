@@ -101,3 +101,55 @@ function highlightField(fieldId: string, label: string): boolean {
     ".tip{position:fixed;max-width:280px;background:#14213d;color:#fff;padding:10px 13px;border-radius:10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25);pointer-events:none}",
     ".tip strong{display:block;color:#bfdbfe;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}",
     "svg{position:fixed;inset:0;width:100vw;height:100vh;overflow:visible;pointer-events:none}"
+  ].join("");
+  shadow.appendChild(style);
+
+  const box = document.createElement("div");
+  box.className = "box";
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  const strong = document.createElement("strong");
+  strong.textContent = "FormSaathi • selected field";
+  const text = document.createElement("span");
+  text.textContent = label;
+  tip.append(strong, text);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("stroke", "#2463eb");
+  line.setAttribute("stroke-width", "3");
+  line.setAttribute("stroke-dasharray", "6 4");
+  svg.appendChild(line);
+  shadow.append(box, svg, tip);
+
+  const place = () => {
+    if (!highlightedElement || !highlightedElement.isConnected) {
+      clearHighlight();
+      return;
+    }
+    const rect = highlightedElement.getBoundingClientRect();
+    box.style.left = Math.max(0, rect.left - 4) + "px";
+    box.style.top = Math.max(0, rect.top - 4) + "px";
+    box.style.width = Math.max(8, rect.width + 8) + "px";
+    box.style.height = Math.max(8, rect.height + 8) + "px";
+    const tipTop = Math.max(8, rect.top - 66);
+    const tipLeft = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - 300));
+    tip.style.top = tipTop + "px";
+    tip.style.left = tipLeft + "px";
+    line.setAttribute("x1", String(rect.left + rect.width / 2));
+    line.setAttribute("y1", String(rect.top + rect.height / 2));
+    line.setAttribute("x2", String(tipLeft + 18));
+    line.setAttribute("y2", String(tipTop + 40));
+  };
+  repositionHandler = place;
+  window.addEventListener("scroll", place, true);
+  window.addEventListener("resize", place);
+  place();
+  return true;
+}
+
+function fillField(fieldId: string, value: string): { ok: boolean; message: string } {
+  const element = document.querySelector<HTMLElement>("[" + KEY_ATTRIBUTE + "=\"" + CSS.escape(fieldId) + "\"]");
+  if (!element || !isVisible(element)) return { ok: false, message: "The field is no longer available. Scan the page again." };
+  if (element instanceof HTMLInputElement) {
+    if (["file", "password", "hidden", "submit", "button", "reset", "checkbox", "radio", "image"].includes(element.type) || element.disabled || element.readOnly) {
+      return { ok: false, message: "This field type cannot be safely autofilled." };
