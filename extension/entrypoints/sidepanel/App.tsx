@@ -315,3 +315,65 @@ export default function App() {
                   <small>{document.cachedAt ? "OCR cached locally" : "Not processed"}</small>
                   {document.mimeType.startsWith("image/") && (
                     <button className="text-button prepare-button" disabled={!apiReady || preparingId === document.id} onClick={() => void prepareDocumentImage(document)}>
+                      {preparingId === document.id ? "Preparing…" : "Prepare JPEG copy"}
+                    </button>
+                  )}
+                </div>
+                <button className="icon-button" title="Delete document" onClick={() => void handleDelete(document.id)}>×</button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {tab === "form" && (
+        <section>
+          <div className="section-heading">
+            <div><h1>Form assistant</h1><p>Inspect the active tab and review possible matches.</p></div>
+          </div>
+          <button className="primary-button full" disabled={busy} onClick={() => void scanCurrentPage()}>
+            {busy ? "Working…" : "Scan current page"}
+          </button>
+          {scan.url && <div className="page-meta"><strong>{scan.title || "Untitled page"}</strong><span>{scan.url}</span></div>}
+          {rows.length > 0 && (
+            <>
+              <div className="progress-row"><span>{filledCount} of {rows.length} fields filled</span><b>{Math.round((filledCount / rows.length) * 100)}%</b></div>
+              <div className="progress-track"><div style={{ width: (filledCount / rows.length * 100) + "%" }} /></div>
+              <button className="secondary-button full" disabled={busy} onClick={() => void tryAiMapping()}>Ask AI for mapping suggestions</button>
+              <p className="muted small">Optional. Requires a Gemini key on the local service and sends extracted facts only after your confirmation.</p>
+              <div className="mapping-list">
+                {rows.map((row, index) => (
+                  <article className="mapping-card" key={row.field.id}>
+                    <div className="mapping-top">
+                      <div><strong>{row.field.label}</strong><span>{row.field.inputType}{row.field.required ? " · required" : ""}</span></div>
+                      <span className={"status-tag " + row.status}>{row.status === "conflict" ? "Conflict" : row.status === "filled" ? "Filled" : row.value ? "Review" : "No match"}</span>
+                    </div>
+                    <button className="text-button" onClick={() => void highlight(row)}>Highlight on page ↗</button>
+                    {row.field.isFile ? (
+                      <p className="muted small">File upload detected. Attach it manually; browsers prevent extensions from setting file contents.</p>
+                    ) : (
+                      <>
+                        <input className="value-input" value={row.value} placeholder="Enter or edit suggested value" onChange={(event) => editValue(index, event.target.value)} />
+                        <div className="evidence">
+                          {row.sourceName ? <span>Source: {row.sourceName}</span> : <span>No matched document</span>}
+                          {typeof row.confidence === "number" && <span>Signal: {Math.round(row.confidence * 100)}%</span>}
+                        </div>
+                        {row.evidence && <p className={"evidence-quote " + (row.status === "conflict" ? "conflict-evidence" : "")}>{row.status === "conflict" ? "Conflicting values: " : "OCR evidence: "}{row.evidence.replace(/^Conflict: /, "")}</p>}
+                        <button className="approve-button" disabled={!row.value.trim() || row.status === "filled"} onClick={() => void approveFill(index)}>
+                          {row.status === "filled" ? "Filled · verify on page" : "Approve & fill this field"}
+                        </button>
+                      </>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      <footer className="status-bar"><span className="status-dot" />{status}</footer>
+      <div className="footer-note">FormSaathi never submits an application for you.</div>
+    </main>
+  );
+}
