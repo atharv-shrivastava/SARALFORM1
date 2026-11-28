@@ -23,3 +23,27 @@ export async function prepareImage(file, constraints) {
       })
       .flatten({ background: "#ffffff" })
       .jpeg({ quality, mozjpeg: true })
+      .toBuffer();
+
+    if (output.length <= maxBytes) break;
+    if (quality > 42) {
+      quality -= 8;
+    } else {
+      width = Math.max(32, Math.floor(width * 0.85));
+      height = Math.max(32, Math.floor(height * 0.85));
+      quality = 76;
+    }
+  }
+
+  if (!output || output.length > maxBytes) {
+    throw new Error("Could not reach the requested size without shrinking the image too far. Increase the file-size limit.");
+  }
+
+  const metadata = await sharp(output).metadata();
+  return {
+    buffer: output,
+    width: metadata.width || width,
+    height: metadata.height || height,
+    bytes: output.length
+  };
+}
