@@ -47,3 +47,51 @@ function getPdfTextLines(items) {
 }
 
 async function recognizePdf(buffer) {
+  const pdf = await getDocument({
+    data: new Uint8Array(buffer),
+    useSystemFonts: true,
+    isEvalSupported: false
+  }).promise;
+
+  if (pdf.numPages > 12) {
+    await pdf.destroy();
+    throw new Error("PDF has more than 12 pages. Split it into smaller files.");
+  }
+
+  const pages = [];
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const textContent = await page.getTextContent();
+      const embeddedText = getPdfTextLines(textContent.items);
+
+      if (embeddedText.replace(/\s/g, "").length > 40) {
+        pages.push(embeddedText);
+        continue;
+      }
+
+      const viewport = page.getViewport({ scale: 1.8 });
+      const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+      const context = canvas.getContext("2d");
+      await page.render({ canvasContext: context, viewport }).promise;
+      pages.push(await recognizeImage(canvas.toBuffer("image/png")));
+    }
+  } finally {
+    await pdf.destroy();
+  }
+  return pages.join("\n\n");
+}
+
+export async function processDocument(file) {
+  if (!file?.buffer) throw new Error("No file was received.");
+  const filename = String(file.originalname || "").toLowerCase();
+  let text;
+  if (file.mimetype === "application/pdf" || filename.endsWith(".pdf")) {
+    text = await recognizePdf(file.buffer);
+  } else if (String(file.mimetype || "").startsWith("image/")) {
+    text = await recognizeImage(file.buffer);
+  } else {
+    throw new Error("Only PDF and image documents are supported.");
+  }
+  return { text, facts: extractCandidateFacts(text) };
+}
