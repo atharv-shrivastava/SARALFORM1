@@ -18,3 +18,22 @@
 <body>
   <header><div><strong>DEMO PORTAL</strong><h1>Student Scholarship Application</h1></div></header>
   <main>
+    <p>This mock page uses fictional information only. It is provided to test FormSaathi field detection, highlighting and user-approved autofill.</p>
+    <form id="scholarship-form">
+      <section class="card">
+        <h2>Applicant information</h2>
+        <div class="grid">
+          <div><label for="applicant_name">Applicant Name</label><input id="applicant_name" name="applicant_name" required></div>
+          <div><label for="dob">Date of Birth (DD/MM/YYYY)</label><input id="dob" name="dob" placeholder="DD/MM/YYYY" required></div>
+          <div><label for="father_name">Father's Name</label><input id="father_name" name="father_name"></div>
+          <div><label for="annual_income">Annual Family Income (INR)</label><input id="annual_income" name="annual_income" inputmode="numeric"></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Education details</h2>
+        <div class="grid">
+          <div><label for="percentage">Class 12 Percentage</label><input id="percentage" name="percentage" type="number" min="0" max="100" step="0.01"></div>
+          <div><label for="board">Board</label><select id="board" name="board"><option value="">Select board</option><option>MP Board</option><option>CBSE</option><option>ICSE</option></select></div>
+          <div class="full"><label for="marksheet">Upload Class 12 Marksheet</label><input id="marksheet" name="marksheet" type="file" accept="application/pdf,image/*"><span class="hint">FormSaathi identifies this as a manual upload step.</span></div>
+        </div>
+      </section>
