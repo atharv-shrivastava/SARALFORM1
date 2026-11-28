@@ -56,3 +56,32 @@ From the repository root:
    - macOS/Linux: cp server/.env.example server/.env
 
 3. Start the local OCR service in one terminal:
+
+       pnpm dev:server
+
+4. Start the extension dev build in another terminal:
+
+       pnpm dev:extension
+
+5. Open chrome://extensions, enable Developer mode, and load extension/.output/chrome-mv3-dev.
+
+6. Start the mock form from the repository root:
+
+       py -m http.server 4173 --directory demo
+
+7. Open http://127.0.0.1:4173/scholarship-form.html. Add synthetic documents to the extension, then scan the mock form.
+
+The first OCR run may download Tesseract language data. Keep the local service running while testing the extension.
+
+## Current workflow
+
+1. Add a PDF/image and choose or confirm its document category. Category can be suggested from the filename.
+2. Open the mock form and click Scan current page.
+3. FormSaathi inspects visible DOM controls, maps recognised field labels to information keys and selects documents in the corresponding categories.
+4. Only those selected documents are sent to local OCR. Unrelated categories are left untouched.
+5. Review each extracted value and its source evidence. Use Highlight on page to show its target.
+6. Edit the value if needed and click Approve & fill this field. Each field requires its own approval.
+7. For image uploads, set the maximum KB and dimensions, choose Prepare JPEG copy, and manually attach the downloaded copy on the portal.
+8. Review the portal yourself and submit it yourself.
+
+## Important prototype safety note
