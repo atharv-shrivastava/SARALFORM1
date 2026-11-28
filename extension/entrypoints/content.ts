@@ -153,3 +153,53 @@ function fillField(fieldId: string, value: string): { ok: boolean; message: stri
   if (element instanceof HTMLInputElement) {
     if (["file", "password", "hidden", "submit", "button", "reset", "checkbox", "radio", "image"].includes(element.type) || element.disabled || element.readOnly) {
       return { ok: false, message: "This field type cannot be safely autofilled." };
+    }
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(element, value);
+  } else if (element instanceof HTMLTextAreaElement) {
+    if (element.disabled || element.readOnly) return { ok: false, message: "This field cannot be edited." };
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    setter?.call(element, value);
+  } else if (element instanceof HTMLSelectElement) {
+    if (element.disabled) return { ok: false, message: "This dropdown is disabled." };
+    const match = Array.from(element.options).find((option) =>
+      option.value.trim().toLowerCase() === value.trim().toLowerCase() ||
+      option.text.trim().toLowerCase() === value.trim().toLowerCase()
+    );
+    if (!match) return { ok: false, message: "No exact dropdown option matched. Select it manually." };
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+    setter?.call(element, match.value);
+  } else {
+    return { ok: false, message: "This control is not supported for autofill." };
+  }
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+  element.dispatchEvent(new Event("change", { bubbles: true }));
+  return { ok: true, message: "Value entered. Review it on the portal before continuing." };
+}
+
+export default defineContentScript({
+  matches: ["http://*/*", "https://*/*", "file:///*"],
+  runAt: "document_idle",
+  main() {
+    chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
+      if (message.type === "FS_SCAN") {
+        sendResponse({ ok: true, result: scanPage() });
+        return false;
+      }
+      if (message.type === "FS_HIGHLIGHT") {
+        sendResponse({ ok: highlightField(message.fieldId, message.label) });
+        return false;
+      }
+      if (message.type === "FS_FILL") {
+        sendResponse(fillField(message.fieldId, message.value));
+        return false;
+      }
+      if (message.type === "FS_CLEAR_HIGHLIGHT") {
+        clearHighlight();
+        sendResponse({ ok: true });
+        return false;
+      }
+      return false;
+    });
+  }
+});
