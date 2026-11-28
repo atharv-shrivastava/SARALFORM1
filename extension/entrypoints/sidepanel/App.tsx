@@ -125,3 +125,66 @@ export default function App() {
     try {
       const tabId = await getActiveTabId();
       const response = await chrome.tabs.sendMessage(tabId, { type: "FS_SCAN" }) as {
+        ok?: boolean;
+        result?: ScanResult;
+      };
+      if (!response?.ok || !response.result) {
+        throw new Error("FormSaathi could not inspect this page. It may be a restricted browser page or the content script may not be available.");
+      }
+      const nextScan = response.result;
+      setScan(nextScan);
+
+      const relevantDocuments = retrieveRelevantDocuments(nextScan.fields, documents);
+      const relevantCategories = Array.from(new Set(
+        nextScan.fields.map(canonicalFieldKey).map(categoryForKey).filter(Boolean)
+      ));
+      if (relevantDocuments.length === 0) {
+        setRows(createReviewRows(nextScan.fields, []));
+        setStatus("Found " + nextScan.fields.length + " visible controls. No uploaded document matched the detected requirements. Add the relevant document category.");
+        return;
+      }
+
+      if (!apiReady) throw new Error("The local OCR service is offline. Start it with npm run dev:server.");
+      setStatus("Retrieving " + relevantDocuments.length + " relevant document(s) from: " + relevantCategories.join(", ") + ". Unrelated documents are not sent for OCR.");
+      const facts: Array<CandidateFact & { sourceId: string; sourceName: string }> = [];
+      for (const document of relevantDocuments) {
+        let documentFacts = document.cachedFacts || [];
+        if (!document.cachedAt) {
+          const extracted = await extractDocument(document);
+          documentFacts = extracted.facts;
+          await saveDocument({ ...document, cachedText: extracted.text, cachedFacts: documentFacts, cachedAt: Date.now() });
+        }
+        for (const fact of documentFacts) facts.push({ ...fact, sourceId: document.id, sourceName: document.name });
+      }
+      setDocuments(await listDocuments());
+      setRows(createReviewRows(nextScan.fields, facts));
+      setStatus("Detected " + nextScan.fields.length + " controls. OCR ran only on " + relevantDocuments.length + " document(s) in the required categories. Review every suggested value.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not scan this page.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function highlight(row: ReviewRow) {
+    try {
+      const tabId = await getActiveTabId();
+      await chrome.tabs.sendMessage(tabId, { type: "FS_HIGHLIGHT", fieldId: row.field.id, label: row.field.label });
+    } catch {
+      setStatus("Could not highlight this field. Scan the page again.");
+    }
+  }
+
+  async function approveFill(index: number) {
+    const row = rows[index];
+    if (!row.value.trim()) {
+      setStatus("Enter a value before approving this field.");
+      return;
+    }
+    if (row.field.isFile) {
+      setStatus("Browsers do not allow extensions to set a file input's contents. Attach the document manually.");
+      return;
+    }
+    try {
+      const tabId = await getActiveTabId();
+      const response = await chrome.tabs.sendMessage(tabId, {
