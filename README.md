@@ -27,3 +27,32 @@ FormSaathi helps a citizen organize documents, inspect a web form, retrieve only
 - server/: local OCR, optional AI mapping and image preparation API.
 - demo/: synthetic scholarship form for testing.
 - docs/: architecture, privacy and development notes.
+
+## Prerequisites
+
+- Node.js 22.12+ or a current 24.x LTS release.
+- pnpm 12.22.0 (pinned in package.json).
+- Google Chrome or Chromium.
+- Optional: Gemini API key for the opt-in mapping experiment.
+
+## Install pnpm
+
+On Windows, install the pinned version with npm:
+
+    npm install --global pnpm@12.22.0
+
+Alternatively, use the official pnpm installer. The project pins its expected version in package.json.
+
+## Run locally
+
+From the repository root:
+
+1. Install workspace dependencies and generate pnpm-lock.yaml:
+
+       pnpm install
+
+2. Create the local API environment file:
+   - Windows PowerShell: Copy-Item server/.env.example server/.env
+   - macOS/Linux: cp server/.env.example server/.env
+
+3. Start the local OCR service in one terminal:
