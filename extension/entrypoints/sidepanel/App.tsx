@@ -188,3 +188,67 @@ export default function App() {
     try {
       const tabId = await getActiveTabId();
       const response = await chrome.tabs.sendMessage(tabId, {
+        type: "FS_FILL",
+        fieldId: row.field.id,
+        value: row.value
+      }) as { ok?: boolean; message?: string };
+      if (!response?.ok) throw new Error(response?.message || "The field could not be filled.");
+      setRows((current) => current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, status: "filled" } : item
+      ));
+      setStatus(response.message || "Field filled. Verify it on the portal.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not fill this field.");
+    }
+  }
+
+  function editValue(index: number, value: string) {
+    setRows((current) => current.map((row, itemIndex) =>
+      itemIndex === index ? { ...row, value, status: row.status === "filled" || row.status === "conflict" ? "needs-review" : row.status } : row
+    ));
+  }
+
+  async function tryAiMapping() {
+    if (!window.confirm("This sends only already-extracted candidate facts and detected field labels from relevant document categories to the configured Gemini API. Original documents are not sent. Continue?")) return;
+    setBusy(true);
+    setStatus("Requesting optional AI mapping…");
+    try {
+      const relevantDocuments = retrieveRelevantDocuments(scan.fields, documents);
+      const relevantIds = new Set(relevantDocuments.map((document) => document.id));
+      const facts = documents
+        .filter((document) => relevantIds.has(document.id))
+        .flatMap((document) => (document.cachedFacts || []).map((fact) => ({
+          ...fact,
+          sourceId: document.id,
+          sourceName: document.name
+        })));
+      if (!facts.length) throw new Error("No extracted facts from relevant documents are available to map.");
+      const response = await requestAiMappings(scan.fields, facts);
+      setRows((current) => current.map((row) => {
+        const suggestion = response.mappings.find((mapping) => mapping.fieldId === row.field.id);
+        if (!suggestion || row.value || row.status === "conflict") return row;
+        const source = facts.find((fact) => fact.key === suggestion.factKey && fact.value === suggestion.value);
+        return {
+          ...row,
+          value: suggestion.value,
+          canonicalKey: suggestion.factKey,
+          sourceName: source?.sourceName,
+          sourceId: source?.sourceId,
+          confidence: suggestion.confidence,
+          status: "needs-review"
+        };
+      }));
+      setStatus("AI suggestions received. They are unverified; check every value before filling.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "AI mapping is unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const filledCount = rows.filter((row) => row.status === "filled").length;
+
+  return (
+    <main className="app-shell">
+      <header className="brand-row">
+        <div className="brand-block">
