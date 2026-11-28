@@ -50,3 +50,54 @@ function scanPage(): ScanResult {
     element.setAttribute(KEY_ATTRIBUTE, id);
     const inputType = control instanceof HTMLInputElement ? control.type : element.tagName.toLowerCase();
     const options = control instanceof HTMLSelectElement
+      ? Array.from(control.options).map((option) => option.text.trim()).filter(Boolean).slice(0, 30)
+      : undefined;
+
+    return {
+      id,
+      label: getLabel(control),
+      tagName: element.tagName.toLowerCase(),
+      inputType,
+      required: control.required || element.getAttribute("aria-required") === "true",
+      placeholder: control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement ? control.placeholder : "",
+      name: control.name || "",
+      options,
+      isFile: inputType === "file"
+    };
+  });
+
+  return { title: document.title, url: location.href, fields };
+}
+
+function getOverlay(): ShadowRoot {
+  if (!overlayHost) {
+    overlayHost = document.createElement("div");
+    overlayHost.id = "formsaathi-visual-overlay";
+    overlayHost.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
+    document.documentElement.appendChild(overlayHost);
+  }
+  return overlayHost.shadowRoot || overlayHost.attachShadow({ mode: "open" });
+}
+
+function clearHighlight(): void {
+  if (repositionHandler) {
+    window.removeEventListener("scroll", repositionHandler, true);
+    window.removeEventListener("resize", repositionHandler);
+  }
+  repositionHandler = null;
+  highlightedElement = null;
+  if (overlayHost?.shadowRoot) overlayHost.shadowRoot.innerHTML = "";
+}
+
+function highlightField(fieldId: string, label: string): boolean {
+  const element = document.querySelector<HTMLElement>("[" + KEY_ATTRIBUTE + "=\"" + CSS.escape(fieldId) + "\"]");
+  if (!element || !isVisible(element)) return false;
+  clearHighlight();
+  highlightedElement = element;
+  const shadow = getOverlay();
+  const style = document.createElement("style");
+  style.textContent = [
+    ".box{position:fixed;border:3px solid #2463eb;border-radius:8px;box-shadow:0 0 0 5px rgba(37,99,235,.18);pointer-events:none;box-sizing:border-box}",
+    ".tip{position:fixed;max-width:280px;background:#14213d;color:#fff;padding:10px 13px;border-radius:10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25);pointer-events:none}",
+    ".tip strong{display:block;color:#bfdbfe;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}",
+    "svg{position:fixed;inset:0;width:100vw;height:100vh;overflow:visible;pointer-events:none}"
