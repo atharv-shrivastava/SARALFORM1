@@ -252,3 +252,66 @@ export default function App() {
     <main className="app-shell">
       <header className="brand-row">
         <div className="brand-block">
+          <div className="brand-mark">FS</div>
+          <div className="brand-name">FormSaathi</div>
+          <div className="brand-caption">Your form companion</div>
+        </div>
+        <div className={apiReady ? "service-pill online" : "service-pill offline"}>
+          <span /> OCR {apiReady ? "online" : "offline"}
+        </div>
+      </header>
+
+      <div className="privacy-note">
+        Files stay in this browser until a relevant form requires OCR. Only matching document categories are processed.
+      </div>
+
+      <nav className="tabs">
+        <button className={tab === "documents" ? "active" : ""} onClick={() => setTab("documents")}>My documents</button>
+        <button className={tab === "form" ? "active" : ""} onClick={() => setTab("form")}>Current form</button>
+      </nav>
+
+      {tab === "documents" && (
+        <section>
+          <div className="section-heading">
+            <div><h1>Document vault</h1><p>Organize once. Retrieve only what a form needs.</p></div>
+          </div>
+          <label className="field-label" htmlFor="category">Document category</label>
+          <select id="category" value={category} onChange={(event) => setCategory(event.target.value as DocumentCategory)}>
+            {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <label className="upload-button">
+            <input type="file" accept="application/pdf,image/*" onChange={handleUpload} />
+            <span>＋ Add PDF or image</span>
+          </label>
+          <div className="prepare-settings">
+            <div className="prepare-heading">Portal upload requirements</div>
+            <div className="prepare-grid">
+              <label>Maximum size (KB)<input type="number" min="5" max="5000" value={maxKb} onChange={(event) => setMaxKb(Math.min(5000, Math.max(5, Number(event.target.value) || 5)))} /></label>
+              <label>Max width (px)<input type="number" min="32" max="4000" value={maxWidth} onChange={(event) => setMaxWidth(Math.min(4000, Math.max(32, Number(event.target.value) || 32)))} /></label>
+              <label>Max height (px)<input type="number" min="32" max="4000" value={maxHeight} onChange={(event) => setMaxHeight(Math.min(4000, Math.max(32, Number(event.target.value) || 32)))} /></label>
+            </div>
+            <p>Prepare JPEG copies of photos or signatures. The original stays in your vault; attach the downloaded copy yourself.</p>
+          </div>
+          <div className="category-summary">
+            {groupedCount.map((item) => (
+              <div key={item.value}><span>{item.label}</span><b>{item.count}</b></div>
+            ))}
+          </div>
+          <div className="document-list">
+            {documents.length === 0 && <p className="empty-state">No documents yet. Add a synthetic test document to start.</p>}
+            {documents.map((document) => (
+              <article className="document-card" key={document.id}>
+                <div className="file-icon">{document.mimeType === "application/pdf" ? "PDF" : "IMG"}</div>
+                <div className="document-main">
+                  <strong title={document.name}>{document.name}</strong>
+                  <select
+                    className="document-category"
+                    value={document.category}
+                    aria-label={"Category for " + document.name}
+                    onChange={(event) => void changeDocumentCategory(document, event.target.value as DocumentCategory)}
+                  >
+                    {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                  <small>{document.cachedAt ? "OCR cached locally" : "Not processed"}</small>
+                  {document.mimeType.startsWith("image/") && (
+                    <button className="text-button prepare-button" disabled={!apiReady || preparingId === document.id} onClick={() => void prepareDocumentImage(document)}>
