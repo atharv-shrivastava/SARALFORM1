@@ -85,3 +85,31 @@ The first OCR run may download Tesseract language data. Keep the local service r
 8. Review the portal yourself and submit it yourself.
 
 ## Important prototype safety note
+
+Use synthetic documents only until a production-grade security review is complete. Files and OCR caches are stored in browser IndexedDB, which is not an encrypted document vault. The local API is loopback-only and rejects foreign browser origins, but it is still a development service, not a production security boundary. The optional Gemini adapter sends selected extracted facts and field descriptors only after a confirmation. Do not send Aadhaar, PAN, bank, income or other real personal data to an external model in this prototype.
+
+The extension uses broad HTTP/HTTPS page matching for this prototype, but does not inspect a page until the user clicks Scan current page. Before release, restrict supported origins, minimize permissions, add a hardened local API pairing/authentication flow, encrypt stored files and facts, and conduct security and privacy testing.
+
+## Current limitations
+
+- OCR is English-first by default; regional-language packs and document-specific evaluation are still needed.
+- Candidate extraction uses conservative labelled-line heuristics, not a trained government-document model.
+- Category retrieval is a first MVP. It does not yet distinguish every document subtype such as Class 10 versus Class 12 unless the user classifies them separately.
+- Complex custom widgets, closed Shadow DOM, canvas-rendered forms and cross-origin frames may require manual assistance.
+- File inputs are detected but cannot be populated by arbitrary JavaScript. FormSaathi prepares a copy and guides the user to attach it manually.
+- Image preparation outputs JPEG only. PDF conversion and signature/photo presets are not implemented yet.
+- CAPTCHA, payment, final submission and other sensitive actions remain user-controlled.
+- No eligibility decision is authoritative. Users must check scheme rules and official instructions.
+
+## Checks
+
+- pnpm check:server validates local service JavaScript syntax.
+- pnpm test runs candidate-extraction tests.
+- pnpm build:extension builds the Chrome extension.
+- GitHub Actions runs these checks on pushes and pull requests to main.
+
+## Lockfile note
+
+The initial pnpm migration does not yet include a generated pnpm-lock.yaml. Run pnpm install once and commit the generated lockfile. Then update GitHub Actions to use pnpm install --frozen-lockfile for reproducible CI installs.
+
+See docs/ARCHITECTURE.md, docs/PRIVACY.md and docs/DEVELOPMENT.md.
